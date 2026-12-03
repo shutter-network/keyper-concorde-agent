@@ -45,10 +45,10 @@ function factsFor(
   const k = key(instance, set);
   return {
     uptime7: f.uptime7 === undefined ? {} : { [k]: f.uptime7 },
-    online: f.online === undefined ? {} : { [instance]: f.online },
+    online: f.online === undefined ? {} : { [k]: f.online },
     sync: f.sync === undefined ? {} : { [k]: f.sync },
     version: f.version === undefined ? {} : { [k]: f.version },
-    lastSeen: f.lastSeen === undefined ? {} : { [instance]: f.lastSeen },
+    lastSeen: f.lastSeen === undefined ? {} : { [k]: f.lastSeen },
   };
 }
 
@@ -288,13 +288,16 @@ describe("a set that releases.json does not mention", () => {
 describe("a keyper in both sets", () => {
   const facts: Facts = {
     uptime7: { [key("kpr-both", "api")]: 100, [key("kpr-both", "gnosis")]: 99.98 },
-    online: { "kpr-both": 1 },
+    online: { [key("kpr-both", "api")]: 1, [key("kpr-both", "gnosis")]: 1 },
     sync: {},
     version: {
       [key("kpr-both", "api")]: current,
       [key("kpr-both", "gnosis")]: { ...current, deployment: "shutter-gnosis-1000-set1.4.1" },
     },
-    lastSeen: { "kpr-both": Date.UTC(2026, 9, 5, 12, 0) },
+    lastSeen: {
+      [key("kpr-both", "api")]: Date.UTC(2026, 9, 5, 12, 0),
+      [key("kpr-both", "gnosis")]: Date.UTC(2026, 9, 5, 12, 0),
+    },
   };
 
   it("is up to date for api and outdated for gnosis, from the same running version", () => {

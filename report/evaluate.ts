@@ -16,12 +16,7 @@ export type VersionFact = {
   readonly deploymentType: string;
 };
 
-/**
- * Everything read from the dashboard, already keyed.
- *
- * `uptime7`, `sync` and `version` are keyed `instance|set`. `online` and `lastSeen` are keyed by
- * instance alone, because those panels report the node rather than its participation in a set.
- */
+/** Everything read from the dashboard, keyed `instance|set`. */
 export type Facts = {
   readonly uptime7: Readonly<Record<string, number>>;
   readonly online: Readonly<Record<string, number>>;
@@ -129,10 +124,10 @@ export function evaluate(
 ): { readonly row: SetRow; readonly findings: Finding[] } {
   const label = set.toUpperCase();
   const uptime = facts.uptime7[key(instance, set)] ?? null;
-  const online = facts.online[instance] ?? null;
+  const online = facts.online[key(instance, set)] ?? null;
   const sync = facts.sync[key(instance, set)] ?? null;
   const version = facts.version[key(instance, set)];
-  const seen = failed.has("lastSeen") ? null : formatSeen(facts.lastSeen[instance]);
+  const seen = failed.has("lastSeen") ? null : formatSeen(facts.lastSeen[key(instance, set)]);
 
   const base = {
     set,

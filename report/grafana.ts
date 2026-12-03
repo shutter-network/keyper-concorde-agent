@@ -15,6 +15,7 @@ export const dashboardUrl =
 export const panels = {
   uptime7Api: 1,
   uptime7Gnosis: 2,
+  // up{job="keyper"} with the deployment label kept, one series per keyper.
   online: 5,
   sync: 6,
   version: 7,
@@ -57,8 +58,8 @@ export function readFrames(body: unknown): Series[] {
 /**
  * Which set a `deployment` label belongs to, or null for neither. The prefix is the whole rule.
  *
- * The label is the only thing saying which keyperset a series is about. A keyper that is down
- * carries no deployment label, which is why the online and last seen panels are keyed by instance.
+ * The label is the only thing saying which keyperset a series is about. A series without it names
+ * no keyper and is dropped.
  */
 export function deploymentSet(deployment: string | undefined): KeyperSet | null {
   if (deployment === undefined) return null;
@@ -101,10 +102,10 @@ export type Collected = {
 /**
  * Reads every panel and keys the results as evaluate.ts expects.
  *
- * Uptime has a panel per set, so the set is known without a label. Sync and version share one panel
- * covering both sets, so their set comes from the deployment label, and a series whose label
- * belongs to neither is dropped. Sync and last seen keep the highest value when a keyper reports
- * more than one series.
+ * Uptime has a panel per set, so the set is known without a label. The other panels cover both
+ * sets, so their set comes from the deployment label, and a series whose label belongs to neither
+ * is dropped. Online, sync and last seen keep the highest value when a keyper reports more than one
+ * series in a set.
  */
 export async function collect(fetchOne: PanelFetch): Promise<Collected> {
   const uptime7: Record<string, number> = {};
@@ -147,7 +148,10 @@ export async function collect(fetchOne: PanelFetch): Promise<Collected> {
   }
 
   for (const one of await read("online", panels.online)) {
-    if (one.labels.instance) online[one.labels.instance] = one.value;
+    const set = deploymentSet(one.labels.deployment);
+    if (set === null || !one.labels.instance) continue;
+    const k = key(one.labels.instance, set);
+    online[k] = Math.max(online[k] ?? 0, one.value);
   }
 
   for (const one of await read("sync", panels.sync)) {
@@ -170,8 +174,10 @@ export async function collect(fetchOne: PanelFetch): Promise<Collected> {
   }
 
   for (const one of await read("lastSeen", panels.lastSeen)) {
-    if (!one.labels.instance) continue;
-    lastSeen[one.labels.instance] = Math.max(lastSeen[one.labels.instance] ?? 0, one.value);
+    const set = deploymentSet(one.labels.deployment);
+    if (set === null || !one.labels.instance) continue;
+    const k = key(one.labels.instance, set);
+    lastSeen[k] = Math.max(lastSeen[k] ?? 0, one.value);
   }
 
   return { facts: { uptime7, online, sync, version, lastSeen }, errors, failed, instances, setsOf };
