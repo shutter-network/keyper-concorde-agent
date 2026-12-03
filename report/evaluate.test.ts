@@ -163,6 +163,15 @@ describe("an offline keyper", () => {
     assert.match(findings[0].text, /offline since 2026-10-01 09:30 UTC; its 7-day uptime is 42.5%/);
   });
 
+  it("omits the time when the last-seen panel failed", () => {
+    const { findings } = evaluate("kpr-down", "api", facts, releases, new Set(["lastSeen"]));
+    assert.match(findings[0].text, /\(API set\) is offline; its 7-day uptime is 42.5%/);
+    assert.doesNotMatch(findings[0].text, /since/);
+    const silent = evaluate("kpr-gone", "api", factsFor("kpr-gone", "api", {}), releases, new Set(["lastSeen"]));
+    assert.match(silent.findings[0].text, /from your Keyper kpr-gone \(API set\)\.\n\n/);
+    assert.doesNotMatch(silent.findings[0].text, /since|30 days/);
+  });
+
   it("is reported as offline in the summary", () => {
     const { row } = evaluate("kpr-down", "api", facts, releases);
     assert.equal(row.online, "No");

@@ -117,19 +117,22 @@ function draft(instance: string, set: KeyperSet, kind: DraftKind, body: string):
  *
  * A missing `up` sample produces a nodata finding. Sync requires an online keyper.
  * Version checks run independently when version data is available.
+ *
+ * `failed` lists the panels that did not answer. If the last-seen panel failed, drafts omit the time.
  */
 export function evaluate(
   instance: string,
   set: KeyperSet,
   facts: Facts,
   releases: Releases,
+  failed: ReadonlySet<string> = new Set(),
 ): { readonly row: SetRow; readonly findings: Finding[] } {
   const label = set.toUpperCase();
   const uptime = facts.uptime7[key(instance, set)] ?? null;
   const online = facts.online[instance] ?? null;
   const sync = facts.sync[key(instance, set)] ?? null;
   const version = facts.version[key(instance, set)];
-  const seen = formatSeen(facts.lastSeen[instance]);
+  const seen = failed.has("lastSeen") ? null : formatSeen(facts.lastSeen[instance]);
 
   const base = {
     set,
@@ -147,7 +150,8 @@ export function evaluate(
         instance,
         set,
         "nodata",
-        `We have not received any metrics from your Keyper ${instance} (${label} set) since ${seen}.\n\n` +
+        `We have not received any metrics from your Keyper ${instance} (${label} set)` +
+          `${seen === null ? "" : ` since ${seen}`}.\n\n` +
           (uptime === null ? "" : `Its 7-day uptime is ${formatPercent(uptime)}.\n\n`) +
           `Please check whether it is still running and reachable, and let us know its status.`,
       ),
@@ -158,7 +162,8 @@ export function evaluate(
         instance,
         set,
         "offline",
-        `Your Keyper ${instance} (${label} set) has been offline since ${seen}; its 7-day uptime is ${formatPercent(uptime)}.\n\n` +
+        `Your Keyper ${instance} (${label} set) ${seen === null ? "is offline" : `has been offline since ${seen}`}; ` +
+          `its 7-day uptime is ${formatPercent(uptime)}.\n\n` +
           `Could you please check the Keyper logs and confirm that your RPC node is online and ` +
           `reachable? Once it is working again, please restart the Keyper and let us know.`,
       ),

@@ -90,6 +90,8 @@ export type Collected = {
   readonly facts: Facts;
   /** One line per panel that failed. Empty when every panel answered. */
   readonly errors: string[];
+  /** Names of the panels that failed. */
+  readonly failed: Set<string>;
   /** Every instance any panel mentioned, which is the fleet as the dashboard sees it. */
   readonly instances: Set<string>;
   /** The sets each instance appeared in, from the uptime panels and the deployment labels. */
@@ -111,6 +113,7 @@ export async function collect(fetchOne: PanelFetch): Promise<Collected> {
   const version: Record<string, VersionFact> = {};
   const lastSeen: Record<string, number> = {};
   const errors: string[] = [];
+  const failed = new Set<string>();
   const instances = new Set<string>();
   const setsOf = new Map<string, Set<KeyperSet>>();
 
@@ -127,6 +130,7 @@ export async function collect(fetchOne: PanelFetch): Promise<Collected> {
       return series;
     } catch (error) {
       errors.push(`${name}: ${error instanceof Error ? error.message : String(error)}`);
+      failed.add(name);
       return [];
     }
   }
@@ -170,5 +174,5 @@ export async function collect(fetchOne: PanelFetch): Promise<Collected> {
     lastSeen[one.labels.instance] = Math.max(lastSeen[one.labels.instance] ?? 0, one.value);
   }
 
-  return { facts: { uptime7, online, sync, version, lastSeen }, errors, instances, setsOf };
+  return { facts: { uptime7, online, sync, version, lastSeen }, errors, failed, instances, setsOf };
 }

@@ -20,6 +20,7 @@ function collected(over: Partial<Collected> = {}): Collected {
   return {
     facts: { uptime7: {}, online: {}, sync: {}, version: {}, lastSeen: {} },
     errors: [],
+    failed: new Set(),
     instances: new Set(),
     setsOf: new Map(),
     ...over,
@@ -201,19 +202,23 @@ describe("when a panel failed", () => {
 
   const silent = [group("Operator A", "user-a", ["kpr-a", "api"])];
 
+  const failed = (panel: string) =>
+    collected({ errors: [`${panel}: upstream said 503`], failed: new Set([panel]) });
+
   it("skips nodata drafts when the online panel fails", () => {
-    const report = buildReport(collected({ errors: ["online: upstream said 503"] }), releases, silent, at);
+    const report = buildReport(failed("online"), releases, silent, at);
     assert.deepEqual(report.drafts, []);
     assert.deepEqual(report.errors, ["online: upstream said 503"]);
   });
 
-  it("skips nodata drafts when the last-seen panel fails", () => {
-    const report = buildReport(collected({ errors: ["lastSeen: upstream said 503"] }), releases, silent, at);
-    assert.deepEqual(report.drafts, []);
+  it("keeps nodata drafts without a time when the last-seen panel fails", () => {
+    const report = buildReport(failed("lastSeen"), releases, silent, at);
+    assert.deepEqual(report.drafts.map((d) => d.kind), ["nodata"]);
+    assert.doesNotMatch(report.drafts[0].text, /since/);
   });
 
   it("keeps nodata drafts when the sync panel fails", () => {
-    const report = buildReport(collected({ errors: ["sync: upstream said 503"] }), releases, silent, at);
+    const report = buildReport(failed("sync"), releases, silent, at);
     assert.deepEqual(report.drafts.map((d) => d.kind), ["nodata"]);
   });
 });
