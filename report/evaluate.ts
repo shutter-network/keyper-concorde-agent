@@ -113,15 +113,10 @@ function draft(instance: string, set: KeyperSet, kind: DraftKind, body: string):
 }
 
 /**
- * Looks at one keyper in one set and returns its summary row and any messages it has earned.
+ * Returns a summary row and findings for one keyper in one set.
  *
- * The order of the checks matters:
- *
- * - No data at all stops the other checks. The only useful question about a keyper the dashboard
- *   has not heard from is whether it is still running.
- * - Offline and outdated are checked separately, so a keyper that is both earns two messages.
- * - Stalled is checked only when the keyper is not offline, since an offline keyper is not syncing
- *   either and reporting both would be noise.
+ * A missing `up` sample produces a nodata finding. Sync requires an online keyper.
+ * Version checks run independently when version data is available.
  */
 export function evaluate(
   instance: string,
@@ -143,26 +138,21 @@ export function evaluate(
     metrics: online !== null ? "Yes" : "No",
   } as const;
 
-  // Nothing from any panel. The keyper may be switched off, renamed or firewalled, and the only
-  // useful question is whether it is still meant to be running.
-  if (uptime === null && online === null && version === undefined) {
-    return {
-      row: { ...base, upToDate: "?" },
-      findings: [
-        draft(
-          instance,
-          set,
-          "nodata",
-          `We have not received any metrics from your Keyper ${instance} (${label} set) since ${seen}.\n\n` +
-            `Please check whether it is still running and reachable, and let us know its status.`,
-        ),
-      ],
-    };
-  }
-
   const findings: Finding[] = [];
 
-  if (online === 0) {
+  if (online === null) {
+    // Uptime and version data can remain after a keyper stops reporting.
+    findings.push(
+      draft(
+        instance,
+        set,
+        "nodata",
+        `We have not received any metrics from your Keyper ${instance} (${label} set) since ${seen}.\n\n` +
+          (uptime === null ? "" : `Its 7-day uptime is ${formatPercent(uptime)}.\n\n`) +
+          `Please check whether it is still running and reachable, and let us know its status.`,
+      ),
+    );
+  } else if (online === 0) {
     findings.push(
       draft(
         instance,

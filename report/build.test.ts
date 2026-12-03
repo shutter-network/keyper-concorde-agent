@@ -198,6 +198,24 @@ describe("when a panel failed", () => {
     assert.equal(report.status, "ok");
     assert.deepEqual(report.errors, ["online: upstream said 503"]);
   });
+
+  const silent = [group("Operator A", "user-a", ["kpr-a", "api"])];
+
+  it("skips nodata drafts when the online panel fails", () => {
+    const report = buildReport(collected({ errors: ["online: upstream said 503"] }), releases, silent, at);
+    assert.deepEqual(report.drafts, []);
+    assert.deepEqual(report.errors, ["online: upstream said 503"]);
+  });
+
+  it("skips nodata drafts when the last-seen panel fails", () => {
+    const report = buildReport(collected({ errors: ["lastSeen: upstream said 503"] }), releases, silent, at);
+    assert.deepEqual(report.drafts, []);
+  });
+
+  it("keeps nodata drafts when the sync panel fails", () => {
+    const report = buildReport(collected({ errors: ["sync: upstream said 503"] }), releases, silent, at);
+    assert.deepEqual(report.drafts.map((d) => d.kind), ["nodata"]);
+  });
 });
 
 describe("when the report could not be built at all", () => {

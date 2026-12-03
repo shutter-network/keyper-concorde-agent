@@ -113,7 +113,40 @@ describe("a keyper the dashboard knows nothing about", () => {
     assert.equal(findings[0].kind, "nodata");
     assert.match(findings[0].text, /have not received any metrics from your Keyper kpr-ghost \(API set\)/);
     assert.match(findings[0].text, /more than 30 days ago/);
+    assert.doesNotMatch(findings[0].text, /7-day uptime/);
     assert.deepEqual(row, { set: "api", online: "?", uptime7: "-", metrics: "No", upToDate: "?" });
+  });
+});
+
+describe("a keyper with historical metrics but no current sample", () => {
+  const facts = factsFor("kpr-quiet", "api", {
+    uptime7: 31.97,
+    version: current,
+    lastSeen: Date.UTC(2026, 9, 3, 18, 42),
+  });
+
+  it("includes the last seen time and uptime in the nodata draft", () => {
+    const { findings, row } = evaluate("kpr-quiet", "api", facts, releases);
+    assert.deepEqual(findings.map((f) => f.kind), ["nodata"]);
+    assert.match(findings[0].text, /since 2026-10-03 18:42 UTC/);
+    assert.match(findings[0].text, /7-day uptime is 31.97%/);
+    assert.deepEqual(row, { set: "api", online: "?", uptime7: "31.97%", metrics: "No", upToDate: "Yes" });
+  });
+
+  it("reports an outdated version alongside missing metrics", () => {
+    const behind = {
+      ...facts,
+      version: { [key("kpr-quiet", "api")]: { ...current, version: "v1.4.0" } },
+    };
+    const { findings, row } = evaluate("kpr-quiet", "api", behind, releases);
+    assert.deepEqual(findings.map((f) => f.kind), ["nodata", "outdated"]);
+    assert.equal(row.upToDate, "No");
+  });
+
+  it("skips the stalled check when current metrics are missing", () => {
+    const stalled = { ...facts, sync: { [key("kpr-quiet", "api")]: 0 } };
+    const { findings } = evaluate("kpr-quiet", "api", stalled, releases);
+    assert.deepEqual(findings.map((f) => f.kind), ["nodata"]);
   });
 });
 
