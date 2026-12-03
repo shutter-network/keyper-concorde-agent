@@ -113,28 +113,26 @@ function draft(instance: string, set: KeyperSet, kind: DraftKind, body: string):
 }
 
 /**
- * Looks at one keyper in one set and returns its summary row and any messages it has earned.
+ * Returns a summary row and findings for one keyper in one set.
  *
- * The order of the checks matters:
+ * A missing `up` sample produces a nodata finding. Sync requires an online keyper.
+ * Version checks run independently when version data is available.
  *
- * - No data at all stops the other checks. The only useful question about a keyper the dashboard
- *   has not heard from is whether it is still running.
- * - Offline and outdated are checked separately, so a keyper that is both earns two messages.
- * - Stalled is checked only when the keyper is not offline, since an offline keyper is not syncing
- *   either and reporting both would be noise.
+ * `failed` lists the panels that did not answer. If the last-seen panel failed, drafts omit the time.
  */
 export function evaluate(
   instance: string,
   set: KeyperSet,
   facts: Facts,
   releases: Releases,
+  failed: ReadonlySet<string> = new Set(),
 ): { readonly row: SetRow; readonly findings: Finding[] } {
   const label = set.toUpperCase();
   const uptime = facts.uptime7[key(instance, set)] ?? null;
   const online = facts.online[instance] ?? null;
   const sync = facts.sync[key(instance, set)] ?? null;
   const version = facts.version[key(instance, set)];
-  const seen = formatSeen(facts.lastSeen[instance]);
+  const seen = failed.has("lastSeen") ? null : formatSeen(facts.lastSeen[instance]);
 
   const base = {
     set,
@@ -143,32 +141,29 @@ export function evaluate(
     metrics: online !== null ? "Yes" : "No",
   } as const;
 
-  // Nothing from any panel. The keyper may be switched off, renamed or firewalled, and the only
-  // useful question is whether it is still meant to be running.
-  if (uptime === null && online === null && version === undefined) {
-    return {
-      row: { ...base, upToDate: "?" },
-      findings: [
-        draft(
-          instance,
-          set,
-          "nodata",
-          `We have not received any metrics from your Keyper ${instance} (${label} set) since ${seen}.\n\n` +
-            `Please check whether it is still running and reachable, and let us know its status.`,
-        ),
-      ],
-    };
-  }
-
   const findings: Finding[] = [];
 
-  if (online === 0) {
+  if (online === null) {
+    // Uptime and version data can remain after a keyper stops reporting.
+    findings.push(
+      draft(
+        instance,
+        set,
+        "nodata",
+        `We have not received any metrics from your Keyper ${instance} (${label} set)` +
+          `${seen === null ? "" : ` since ${seen}`}.\n\n` +
+          (uptime === null ? "" : `Its 7-day uptime is ${formatPercent(uptime)}.\n\n`) +
+          `Please check whether it is still running and reachable, and let us know its status.`,
+      ),
+    );
+  } else if (online === 0) {
     findings.push(
       draft(
         instance,
         set,
         "offline",
-        `Your Keyper ${instance} (${label} set) has been offline since ${seen}; its 7-day uptime is ${formatPercent(uptime)}.\n\n` +
+        `Your Keyper ${instance} (${label} set) ${seen === null ? "is offline" : `has been offline since ${seen}`}; ` +
+          `its 7-day uptime is ${formatPercent(uptime)}.\n\n` +
           `Could you please check the Keyper logs and confirm that your RPC node is online and ` +
           `reachable? Once it is working again, please restart the Keyper and let us know.`,
       ),

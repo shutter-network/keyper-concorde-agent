@@ -79,16 +79,19 @@ export function buildReport(
   const counts: Record<string, number> = {};
   const instances = new Set<string>();
   let n = 0;
+  // A failed online query leaves no `up` samples, so skip nodata drafts.
+  const nodataPanelFailed = collected.failed.has("online");
 
   for (const group of [...groups].sort((a, b) => a.name.localeCompare(b.name))) {
     const byInstance = new Map<string, SetRow[]>();
 
     for (const { instance, set } of group.keypers) {
       instances.add(instance);
-      const { row, findings } = evaluate(instance, set, collected.facts, releases);
+      const { row, findings } = evaluate(instance, set, collected.facts, releases, collected.failed);
       byInstance.set(instance, [...(byInstance.get(instance) ?? []), row]);
 
       for (const finding of findings) {
+        if (finding.kind === "nodata" && nodataPanelFailed) continue;
         counts[finding.kind] = (counts[finding.kind] ?? 0) + 1;
         n += 1;
         drafts.push({
