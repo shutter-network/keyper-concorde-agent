@@ -49,7 +49,7 @@ export type SetRow = {
   readonly set: KeyperSet;
   readonly online: "Yes" | "No" | "?";
   readonly uptime7: string;
-  readonly metrics: "Yes" | "No";
+  readonly metrics: "Yes" | "No" | "?";
   readonly upToDate: "Yes" | "No" | "?";
 };
 
@@ -114,6 +114,8 @@ function draft(instance: string, set: KeyperSet, kind: DraftKind, body: string):
  * Version checks run independently when version data is available.
  *
  * `failed` lists the panels that did not answer. If the last-seen panel failed, drafts omit the time.
+ * If the online panel failed, the row's metrics column is "?" and no nodata draft is written. If the
+ * set's uptime panel failed, the row's uptime is "?". Drafts print an uptime only when there is one.
  */
 export function evaluate(
   instance: string,
@@ -128,37 +130,42 @@ export function evaluate(
   const sync = facts.sync[key(instance, set)] ?? null;
   const version = facts.version[key(instance, set)];
   const seen = failed.has("lastSeen") ? null : formatSeen(facts.lastSeen[key(instance, set)]);
+  const onlineFailed = failed.has("online");
+  const uptimeFailed = failed.has(`uptime7_${set}`);
 
   const base = {
     set,
     online: online === 1 ? "Yes" : online === 0 ? "No" : "?",
-    uptime7: formatPercent(uptime),
-    metrics: online !== null ? "Yes" : "No",
+    uptime7: uptimeFailed ? "?" : formatPercent(uptime),
+    metrics: onlineFailed ? "?" : online !== null ? "Yes" : "No",
   } as const;
 
   const findings: Finding[] = [];
 
   if (online === null) {
     // Uptime and version data can remain after a keyper stops reporting.
-    findings.push(
-      draft(
-        instance,
-        set,
-        "nodata",
-        `We have not received any metrics from your Keyper ${instance} (${label} set)` +
-          `${seen === null ? "" : ` since ${seen}`}.\n\n` +
-          (uptime === null ? "" : `Its 7-day uptime is ${formatPercent(uptime)}.\n\n`) +
-          `Please check whether it is still running and reachable, and let us know its status.`,
-      ),
-    );
+    // A failed online panel leaves no `up` sample for anyone, so it says nothing about this keyper.
+    if (!onlineFailed) {
+      findings.push(
+        draft(
+          instance,
+          set,
+          "nodata",
+          `We have not received any metrics from your Keyper ${instance} (${label} set)` +
+            `${seen === null ? "" : ` since ${seen}`}.\n\n` +
+            (uptime === null ? "" : `Its 7-day uptime is ${formatPercent(uptime)}.\n\n`) +
+            `Please check whether it is still running and reachable, and let us know its status.`,
+        ),
+      );
+    }
   } else if (online === 0) {
     findings.push(
       draft(
         instance,
         set,
         "offline",
-        `Your Keyper ${instance} (${label} set) ${seen === null ? "is offline" : `has been offline since ${seen}`}; ` +
-          `its 7-day uptime is ${formatPercent(uptime)}.\n\n` +
+        `Your Keyper ${instance} (${label} set) ${seen === null ? "is offline" : `has been offline since ${seen}`}` +
+          `${uptime === null ? "" : `; its 7-day uptime is ${formatPercent(uptime)}`}.\n\n` +
           `Could you please check the Keyper logs and confirm that your RPC node is online and ` +
           `reachable? Once it is working again, please restart the Keyper and let us know.`,
       ),

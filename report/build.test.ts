@@ -221,6 +221,7 @@ describe("when a panel failed", () => {
     const report = buildReport(failed("online"), releases, silent, at);
     assert.deepEqual(report.drafts, []);
     assert.deepEqual(report.errors, ["online: upstream said 503"]);
+    assert.equal(report.summary.rows[0].keypers[0].rows[0].metrics, "?");
   });
 
   it("keeps nodata drafts without a time when the last-seen panel fails", () => {

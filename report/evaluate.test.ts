@@ -116,6 +116,12 @@ describe("a keyper the dashboard knows nothing about", () => {
     assert.doesNotMatch(findings[0].text, /7-day uptime/);
     assert.deepEqual(row, { set: "api", online: "?", uptime7: "-", metrics: "No", upToDate: "?" });
   });
+
+  it("marks metrics unknown and writes no draft when the online panel failed", () => {
+    const { row, findings } = evaluate("kpr-ghost", "api", empty, releases, new Set(["online"]));
+    assert.deepEqual(findings, []);
+    assert.equal(row.metrics, "?");
+  });
 });
 
 describe("a keyper with historical metrics but no current sample", () => {
@@ -176,6 +182,14 @@ describe("an offline keyper", () => {
     const { row } = evaluate("kpr-down", "api", facts, releases);
     assert.equal(row.online, "No");
     assert.equal(row.metrics, "Yes");
+  });
+
+  it("marks uptime unknown and leaves it out of the draft when the uptime panel failed", () => {
+    const noUptime = factsFor("kpr-down", "api", { online: 0, lastSeen: Date.UTC(2026, 9, 1, 9, 30) });
+    const { row, findings } = evaluate("kpr-down", "api", noUptime, releases, new Set(["uptime7_api"]));
+    assert.equal(row.uptime7, "?");
+    assert.match(findings[0].text, /has been offline since 2026-10-01 09:30 UTC\.\n\n/);
+    assert.doesNotMatch(findings[0].text, /uptime/);
   });
 
   // An offline keyper is not syncing either, so saying both would be noise.
