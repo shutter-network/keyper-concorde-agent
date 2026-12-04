@@ -45,10 +45,10 @@ function factsFor(
   const k = key(instance, set);
   return {
     uptime7: f.uptime7 === undefined ? {} : { [k]: f.uptime7 },
-    online: f.online === undefined ? {} : { [instance]: f.online },
+    online: f.online === undefined ? {} : { [k]: f.online },
     sync: f.sync === undefined ? {} : { [k]: f.sync },
     version: f.version === undefined ? {} : { [k]: f.version },
-    lastSeen: f.lastSeen === undefined ? {} : { [instance]: f.lastSeen },
+    lastSeen: f.lastSeen === undefined ? {} : { [k]: f.lastSeen },
   };
 }
 
@@ -116,6 +116,12 @@ describe("a keyper the dashboard knows nothing about", () => {
     assert.doesNotMatch(findings[0].text, /7-day uptime/);
     assert.deepEqual(row, { set: "api", online: "?", uptime7: "-", metrics: "No", upToDate: "?" });
   });
+
+  it("marks metrics unknown and writes no draft when the online panel failed", () => {
+    const { row, findings } = evaluate("kpr-ghost", "api", empty, releases, new Set(["online"]));
+    assert.deepEqual(findings, []);
+    assert.equal(row.metrics, "?");
+  });
 });
 
 describe("a keyper with historical metrics but no current sample", () => {
@@ -176,6 +182,14 @@ describe("an offline keyper", () => {
     const { row } = evaluate("kpr-down", "api", facts, releases);
     assert.equal(row.online, "No");
     assert.equal(row.metrics, "Yes");
+  });
+
+  it("marks uptime unknown and leaves it out of the draft when the uptime panel failed", () => {
+    const noUptime = factsFor("kpr-down", "api", { online: 0, lastSeen: Date.UTC(2026, 9, 1, 9, 30) });
+    const { row, findings } = evaluate("kpr-down", "api", noUptime, releases, new Set(["uptime7_api"]));
+    assert.equal(row.uptime7, "?");
+    assert.match(findings[0].text, /has been offline since 2026-10-01 09:30 UTC\.\n\n/);
+    assert.doesNotMatch(findings[0].text, /uptime/);
   });
 
   // An offline keyper is not syncing either, so saying both would be noise.
@@ -288,13 +302,16 @@ describe("a set that releases.json does not mention", () => {
 describe("a keyper in both sets", () => {
   const facts: Facts = {
     uptime7: { [key("kpr-both", "api")]: 100, [key("kpr-both", "gnosis")]: 99.98 },
-    online: { "kpr-both": 1 },
+    online: { [key("kpr-both", "api")]: 1, [key("kpr-both", "gnosis")]: 1 },
     sync: {},
     version: {
       [key("kpr-both", "api")]: current,
       [key("kpr-both", "gnosis")]: { ...current, deployment: "shutter-gnosis-1000-set1.4.1" },
     },
-    lastSeen: { "kpr-both": Date.UTC(2026, 9, 5, 12, 0) },
+    lastSeen: {
+      [key("kpr-both", "api")]: Date.UTC(2026, 9, 5, 12, 0),
+      [key("kpr-both", "gnosis")]: Date.UTC(2026, 9, 5, 12, 0),
+    },
   };
 
   it("is up to date for api and outdated for gnosis, from the same running version", () => {

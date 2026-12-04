@@ -83,15 +83,20 @@ describe("collecting the whole dashboard", () => {
     assert.equal(facts.uptime7[key("kpr-both", "gnosis")], 99.98);
   });
 
-  it("keys online and last seen by instance alone", async () => {
+  it("keys online and last seen by instance and set, from the deployment label", async () => {
     const { facts } = await collect(
       fakeDashboard({
-        5: body(frame({ instance: "kpr-a" }, 1)),
-        9: body(frame({ instance: "kpr-a" }, 1_790_000_060_000)),
+        5: body(
+          frame({ instance: "kpr-a", deployment: "shutter-api-x" }, 1),
+          frame({ instance: "kpr-a", deployment: "shutter-gnosis-x" }, 0),
+        ),
+        9: body(frame({ instance: "kpr-a", deployment: "shutter-api-x" }, 1_790_000_060_000)),
       }),
     );
-    assert.equal(facts.online["kpr-a"], 1);
-    assert.equal(facts.lastSeen["kpr-a"], 1_790_000_060_000);
+    assert.equal(facts.online[key("kpr-a", "api")], 1);
+    assert.equal(facts.online[key("kpr-a", "gnosis")], 0);
+    assert.equal(facts.lastSeen[key("kpr-a", "api")], 1_790_000_060_000);
+    assert.equal(facts.lastSeen[key("kpr-a", "gnosis")], undefined);
   });
 
   it("takes the set for sync and version from the deployment label", async () => {
@@ -134,19 +139,27 @@ describe("collecting the whole dashboard", () => {
     assert.equal(facts.version[key("kpr-a", "api")].deploymentType, "?");
   });
 
-  // A keyper can report more than one series for sync and last seen, so the highest value wins.
-  it("keeps the highest value when a keyper reports twice for sync and last seen", async () => {
+  // A keyper can report more than one series in a set, so the highest value wins.
+  it("keeps the highest value when a keyper reports twice in a set", async () => {
     const { facts } = await collect(
       fakeDashboard({
+        5: body(
+          frame({ instance: "kpr-a", deployment: "shutter-api-x" }, 0),
+          frame({ instance: "kpr-a", deployment: "shutter-api-y" }, 1),
+        ),
         6: body(
           frame({ instance: "kpr-a", deployment: "shutter-api-x" }, 0),
           frame({ instance: "kpr-a", deployment: "shutter-api-x" }, 1),
         ),
-        9: body(frame({ instance: "kpr-a" }, 100), frame({ instance: "kpr-a" }, 400)),
+        9: body(
+          frame({ instance: "kpr-a", deployment: "shutter-api-x" }, 100),
+          frame({ instance: "kpr-a", deployment: "shutter-api-y" }, 400),
+        ),
       }),
     );
+    assert.equal(facts.online[key("kpr-a", "api")], 1);
     assert.equal(facts.sync[key("kpr-a", "api")], 1);
-    assert.equal(facts.lastSeen["kpr-a"], 400);
+    assert.equal(facts.lastSeen[key("kpr-a", "api")], 400);
   });
 
   it("names every instance any panel mentioned, which is the fleet", async () => {
@@ -174,11 +187,11 @@ describe("collecting the whole dashboard", () => {
   // A partial report still reaches the team. One that refused to build would tell them nothing.
   it("records a failed panel and carries on with the rest", async () => {
     const { facts, errors } = await collect(
-      fakeDashboard({ 5: body(frame({ instance: "kpr-a" }, 1)) }, [1]),
+      fakeDashboard({ 5: body(frame({ instance: "kpr-a", deployment: "shutter-api-x" }, 1)) }, [1]),
     );
     assert.equal(errors.length, 1);
     assert.match(errors[0], /^uptime7_api: upstream said 503$/);
-    assert.equal(facts.online["kpr-a"], 1);
+    assert.equal(facts.online[key("kpr-a", "api")], 1);
     assert.deepEqual(facts.uptime7, {});
   });
 });

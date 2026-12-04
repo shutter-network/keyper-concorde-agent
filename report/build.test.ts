@@ -86,7 +86,7 @@ describe("scope", () => {
     const report = buildReport(
       collected({
         instances: new Set(["kpr-stranger"]),
-        facts: { uptime7: {}, online: { "kpr-stranger": 0 }, sync: {}, version: {}, lastSeen: {} },
+        facts: { uptime7: {}, online: { [key("kpr-stranger", "api")]: 0 }, sync: {}, version: {}, lastSeen: {} },
       }),
       releases,
       [],
@@ -132,10 +132,10 @@ describe("the summary", () => {
     const healthy = collected({
       facts: {
         uptime7: { [key("kpr-ok", "api")]: 100 },
-        online: { "kpr-ok": 1 },
+        online: { [key("kpr-ok", "api")]: 1 },
         sync: { [key("kpr-ok", "api")]: 1 },
         version: { [key("kpr-ok", "api")]: running("v1.4.4") },
-        lastSeen: { "kpr-ok": Date.now() },
+        lastSeen: { [key("kpr-ok", "api")]: Date.now() },
       },
     });
     const report = buildReport(healthy, releases, [group("Operator A", "user-a", ["kpr-ok", "api"])], at);
@@ -148,7 +148,13 @@ describe("the summary", () => {
 
 describe("drafts", () => {
   const offline = collected({
-    facts: { uptime7: {}, online: { "kpr-down": 0 }, sync: {}, version: {}, lastSeen: { "kpr-down": 1 } },
+    facts: {
+      uptime7: {},
+      online: { [key("kpr-down", "api")]: 0 },
+      sync: {},
+      version: {},
+      lastSeen: { [key("kpr-down", "api")]: 1 },
+    },
   });
 
   it("carries the group it would be sent to, and the userId to send it with", () => {
@@ -163,7 +169,13 @@ describe("drafts", () => {
 
   it("numbers drafts from one, uniquely, so the team can approve by number", () => {
     const two = collected({
-      facts: { uptime7: {}, online: { "kpr-a": 0, "kpr-b": 0 }, sync: {}, version: {}, lastSeen: {} },
+      facts: {
+        uptime7: {},
+        online: { [key("kpr-a", "api")]: 0, [key("kpr-b", "api")]: 0 },
+        sync: {},
+        version: {},
+        lastSeen: {},
+      },
     });
     const report = buildReport(two, releases, [
       group("A", "user-a", ["kpr-a", "api"]),
@@ -177,7 +189,7 @@ describe("drafts", () => {
     const both = collected({
       facts: {
         uptime7: {},
-        online: { "kpr-both": 1 },
+        online: { [key("kpr-both", "api")]: 1, [key("kpr-both", "gnosis")]: 1 },
         sync: { [key("kpr-both", "api")]: 0, [key("kpr-both", "gnosis")]: 0 },
         version: {},
         lastSeen: {},
@@ -209,6 +221,7 @@ describe("when a panel failed", () => {
     const report = buildReport(failed("online"), releases, silent, at);
     assert.deepEqual(report.drafts, []);
     assert.deepEqual(report.errors, ["online: upstream said 503"]);
+    assert.equal(report.summary.rows[0].keypers[0].rows[0].metrics, "?");
   });
 
   it("keeps nodata drafts without a time when the last-seen panel fails", () => {
