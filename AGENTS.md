@@ -289,7 +289,9 @@ Replace PANEL with the number you need:
 - 1: 7-day uptime, api set
 - 2: 7-day uptime, gnosis set
 - 5: online now
-- 6: sync status
+- 6: L1 blocks processed in the last hour. A Keyper keeping up with the chain processes about 700.
+  Zero means stalled. Lower counts suggest downtime or slow processing; higher counts suggest
+  it is catching up. A missing Keyper has no data in this panel for the last hour.
 - 7: running version
 - 9: last seen
 
